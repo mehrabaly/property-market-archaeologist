@@ -134,6 +134,33 @@ def parse(html, page):
     return start, end, total, rows
 
 
+def rendered_listing(tab, target, response):
+    """Allow a normal page load to finish. No challenge interaction or forced reload."""
+    from playwright.sync_api import TimeoutError as BrowserTimeout
+
+    status = response.status if response else 0
+    if status in (401, 403, 429):
+        raise ValueError(f"Zameen access unavailable (HTTP {status})")
+    if status >= 400 and status != 503:
+        raise ValueError(f"Zameen returned HTTP {status}")
+    try:
+        tab.locator("article a[href*='/Property/']").first.wait_for(
+            state="attached", timeout=30000
+        )
+    except BrowserTimeout:
+        label = (
+            "verification required"
+            if re.search("security check|captcha|verify", tab.title(), re.I)
+            else "no rendered listings"
+        )
+        raise ValueError(f"Zameen: {label} (initial HTTP {status})") from None
+    if tab.url.split("?")[0] != target or re.search(
+        "captcha|security check|verify you", tab.title(), re.I
+    ):
+        raise ValueError("Expected listing page was not served")
+    return tab.content()
+
+
 class ListingBrowser:
     """Render normal public pages. Never interact with a challenge or retry a denial."""
 
@@ -158,19 +185,7 @@ class ListingBrowser:
             raise ValueError("Path disallowed by robots.txt")
         time.sleep(max(4, self.robots.crawl_delay(AGENT) or 0))
         response = self.tab.goto(target, wait_until="domcontentloaded", timeout=45000)
-        if response is None or response.status >= 400:
-            status = response.status if response else "unknown"
-            raise ValueError(
-                f"Zameen denied or could not serve listings (HTTP {status})"
-            )
-        if urlparse(self.tab.url).hostname != "www.zameen.com" or re.search(
-            "captcha|security check|verify you", self.tab.title(), re.I
-        ):
-            raise ValueError("Source verification required")
-        self.tab.locator("article a[href*='/Property/']").first.wait_for(
-            state="attached", timeout=15000
-        )
-        return self.tab.content()
+        return rendered_listing(self.tab, target, response)
 
     def close(self):
         self.browser.close()
