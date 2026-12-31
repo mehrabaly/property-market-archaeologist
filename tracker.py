@@ -1,6 +1,6 @@
 """Lahore house sale tracker. Only completed scans feed the public report."""
 
-import json, math, os, re, time
+import json, math, os, re, time, shutil
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
@@ -134,21 +134,47 @@ def parse(html, page):
     return start, end, total, rows
 
 
-def fetcher():
-    client = httpx.Client(headers={"User-Agent": AGENT}, timeout=30)
-    robots = RobotFileParser()
-    robots.parse(client.get(BASE + "/robots.txt").raise_for_status().text.splitlines())
+class ListingBrowser:
+    """Render normal public pages. Never interact with a challenge or retry a denial."""
 
-    def fetch(page):
-        if not robots.can_fetch(AGENT, url(page)):
+    def __init__(self):
+        self.robots = RobotFileParser()
+        policy = httpx.get(
+            BASE + "/robots.txt", headers={"User-Agent": AGENT}, timeout=30
+        )
+        self.robots.parse(policy.raise_for_status().text.splitlines())
+        from playwright.sync_api import sync_playwright
+
+        self.runtime = sync_playwright().start()
+        self.browser = self.runtime.chromium.launch(
+            executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
+            chromium_sandbox=True,
+        )
+        self.tab = self.browser.new_page()
+
+    def __call__(self, page):
+        target = url(page)
+        if not self.robots.can_fetch(AGENT, target):
             raise ValueError("Path disallowed by robots.txt")
-        time.sleep(max(4, robots.crawl_delay(AGENT) or 0))
-        r = client.get(url(page))
-        if r.status_code in (401, 403, 429, 503):
-            raise ValueError(f"Source unavailable or challenged: HTTP {r.status_code}")
-        return r.raise_for_status().text
+        time.sleep(max(4, self.robots.crawl_delay(AGENT) or 0))
+        response = self.tab.goto(target, wait_until="domcontentloaded", timeout=45000)
+        if response is None or response.status >= 400:
+            status = response.status if response else "unknown"
+            raise ValueError(
+                f"Zameen denied or could not serve listings (HTTP {status})"
+            )
+        if urlparse(self.tab.url).hostname != "www.zameen.com" or re.search(
+            "captcha|security check|verify you", self.tab.title(), re.I
+        ):
+            raise ValueError("Source verification required")
+        self.tab.locator("article a[href*='/Property/']").first.wait_for(
+            state="attached", timeout=15000
+        )
+        return self.tab.content()
 
-    return fetch
+    def close(self):
+        self.browser.close()
+        self.runtime.stop()
 
 
 def finish(db, r):
@@ -175,7 +201,7 @@ def finish(db, r):
 
 def scan(db, get=None):
     job = db.execute(
-        """select id,checkpoint,pages,expected,width from runs where status in ('failed','running')
+        """select id,checkpoint,pages,expected,width from runs where status in ('failed','running') and checkpoint>0
       and started>now()-interval '10 hours' order by id desc limit 1"""
     ).fetchone()
     r, last, pages, total, width = (
@@ -184,8 +210,11 @@ def scan(db, get=None):
             "insert into runs default values returning id,checkpoint,pages,expected,width"
         ).fetchone()
     )
+    browser = None
     try:
-        get = get or fetcher()
+        if get is None:
+            browser = ListingBrowser()
+            get = browser
         page = last + 1
         while not pages or page <= pages:
             start, end, count, rows = parse(get(page), page)
@@ -227,7 +256,11 @@ def scan(db, get=None):
     except Exception as exc:
         msg = str(exc)[:200] if type(exc) == ValueError else type(exc).__name__
         db.execute("update runs set status='failed',error=%s where id=%s", (msg, r))
+        print("Scan stopped:", msg, flush=True)
         raise RuntimeError(msg) from None
+    finally:
+        if browser:
+            browser.close()
 
 
 def report(db):
@@ -242,6 +275,16 @@ def report(db):
     ).fetchall()
     return dict(
         items=[dict(id=i, h=h, **d) for i, h, d in rows],
+        benchmarks=(
+            [
+                list(row)
+                for row in db.execute(
+                    "select period,area,pkr,per_ft from market.benchmarks order by period desc,area"
+                ).fetchall()
+            ]
+            if db.execute("select to_regclass('market.benchmarks')").fetchone()[0]
+            else []
+        ),
         runs=[v for v, in runs],
         marla=MARLA,
     )

@@ -18,3 +18,7 @@ create table if not exists averages(
 create or replace view snapshots as
  select o.*,details,details->>'area' area,(details->>'price')::bigint price,
  (details->>'sqft')::numeric sqft from observations o join versions v on v.id=o.version;
+create table if not exists market.benchmarks(
+ period text,area text,pkr bigint not null,per_ft int not null,
+ primary key(period,area));
+alter table market.benchmarks enable row level security;

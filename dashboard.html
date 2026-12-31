@@ -224,6 +224,15 @@
       <button class="primary" id="csv">Export listings ↓</button>
     </div>
     <div id="status"></div>
+    <section id="benchmark" class="box" hidden>
+      <div class="row"><h2>Locality price index</h2><button id="exportIndex">Export index ↓</button></div>
+      <p id="indexNote"></p>
+      <div class="row"><label>Find a locality<input id="findZone" placeholder="e.g. Johar Town"></label>
+      <label>Sort by<select id="sortZone"><option>Locality</option><option>Lowest price</option><option>Highest price</option><option>Highest PKR / ft²</option></select></label></div>
+      <div id="indexRows" class="scroll" style="margin-top:16px"></div>
+      <small>Source · <a href="https://www.zameen.com/index/buy/houses/lahore-1/">Zameen Lahore house price index</a>. Rounded figures for selected localities. Independent of individual listing scans and filters.</small>
+    </section>
+
     <form class="box row" id="filters">
       <label
         >Locality<select id="area">
@@ -510,6 +519,29 @@
         (runs[0]?.status === "failed"
           ? " · Last attempt failed. " + runs[0].error
           : "");
+      if (data.benchmarks?.length) {
+        $('benchmark').hidden=false;
+        const period=data.benchmarks[0][0], base=data.benchmarks.filter(r=>r[0]===period);
+        $('indexNote').textContent=period+' · '+base.length+' localities · Published reference prices, not live listings.';
+        let selected;
+        function showIndex(){
+          const i=$('sortZone').selectedIndex;
+          selected=base.filter(r=>r[1].toLowerCase().includes($('findZone').value.trim().toLowerCase()))
+          .sort((a,b)=>[a[1].localeCompare(b[1]),a[2]-b[2],b[2]-a[2],b[3]-a[3]][i]);
+          $('indexRows').innerHTML=table(['Locality','House price','PKR / ft²'],selected.map(r=>[esc(r[1]),money(r[2]),fmt(r[3])]));
+        }
+        $('sortZone').onchange=$('findZone').oninput=showIndex;
+        $('exportIndex').onclick=()=>download('lahore-index',[['Reference','Area','PKR','PKR per sqft'],...selected]);
+        showIndex();
+        if(!last){
+          $('csv').hidden=true;
+          for(let node=$('filters');node && node.tagName!=='DETAILS';node=node.nextElementSibling)node.hidden=true;
+          $('filters').style.display='none';
+          $('metrics').style.display='none';
+          $('trend').closest('.split').style.display='none';
+          $('status').textContent='No complete listing scan yet. '+(runs[0]?.error||'')+' · Showing the dated index below.';
+        }
+      }
       $("method").textContent =
         "Areas use the exact listing locality. 1 marla = " +
         data.marla +
