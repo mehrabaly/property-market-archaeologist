@@ -1,6 +1,6 @@
 """Lahore house sale tracker. Only completed scans feed the public report."""
 
-import json, math, os, re, time, shutil
+import json, math, os, re, time, shutil, sys
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 from urllib.robotparser import RobotFileParser
@@ -134,29 +134,95 @@ def parse(html, page):
     return start, end, total, rows
 
 
-def rendered_listing(tab, target, response):
-    """Allow a normal page load to finish. No challenge interaction or forced reload."""
-    from playwright.sync_api import TimeoutError as BrowserTimeout
+class VerificationRequired(ValueError):
+    pass
+
+
+def challenged(tab):
+    return (
+        bool(
+            re.search(
+                r"security check|captcha|verify (?:you|that)|human verification|just a moment",
+                tab.title(),
+                re.I,
+            )
+        )
+        or tab.locator(
+            'iframe[src*="hcaptcha.com"]:visible, iframe[title*="challenge" i]:visible, iframe[src*="recaptcha/api2/bframe"]:visible'
+        ).count()
+        > 0
+    )
+
+
+def notify(tab):
+    tab.bring_to_front()
+    print(
+        "ACTION REQUIRED: complete Zameen verification in the open browser. Leave the tab open. Waiting up to 15 minutes.",
+        flush=True,
+    )
+    if sys.platform == "win32":
+        import winsound
+
+        winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+    else:
+        print("\a", flush=True)
+
+
+def rendered_listing(tab, target, response, interactive=False, wait_seconds=900):
+    """Wait in the original tab. Never click, answer or reload a verification page."""
+    from playwright.sync_api import (
+        TimeoutError as BrowserTimeout,
+        Error as BrowserError,
+    )
 
     status = response.status if response else 0
-    if status in (401, 403, 429):
+    if status == 429 or (status in (401, 403) and not interactive):
         raise ValueError(f"Zameen access unavailable (HTTP {status})")
-    if status >= 400 and status != 503:
+    if status >= 400 and status not in (401, 403, 503):
         raise ValueError(f"Zameen returned HTTP {status}")
+    cards = tab.locator("article a[href*='/Property/']").first
+    if interactive:
+        deadline = time.monotonic() + 30
+        alerted = False
+        while time.monotonic() < deadline:
+            if tab.is_closed():
+                raise ValueError("Browser closed before verification finished")
+            try:
+                if challenged(tab):
+                    if not alerted:
+                        notify(tab)
+                        alerted = True
+                        deadline = time.monotonic() + wait_seconds
+                elif tab.url.split("?")[0] == target and cards.count():
+                    html = tab.content()
+                    if re.search(
+                        r"\d+\s+to\s+[\d,]+\s+of\s+[\d,]+\s+Houses",
+                        BeautifulSoup(html, "html.parser").get_text(" ", strip=True),
+                        re.I,
+                    ):
+                        if alerted:
+                            print("Verified listing page loaded. Resuming.", flush=True)
+                        return html
+            except BrowserError:
+                if tab.is_closed():
+                    raise ValueError("Browser closed during scan") from None
+            tab.wait_for_timeout(750)
+        if alerted:
+            raise VerificationRequired(
+                "Verification timed out. Resume from the saved checkpoint."
+            )
+        raise ValueError(f"No listing page loaded (HTTP {status})")
     try:
-        tab.locator("article a[href*='/Property/']").first.wait_for(
-            state="attached", timeout=30000
-        )
+        cards.wait_for(state="attached", timeout=30000)
     except BrowserTimeout:
-        label = (
-            "verification required"
-            if re.search("security check|captcha|verify", tab.title(), re.I)
-            else "no rendered listings"
-        )
-        raise ValueError(f"Zameen: {label} (initial HTTP {status})") from None
-    if tab.url.split("?")[0] != target or re.search(
-        "captcha|security check|verify you", tab.title(), re.I
-    ):
+        if challenged(tab):
+            raise VerificationRequired(
+                f"Zameen verification required (HTTP {status}). Run StartMarket.cmd on Windows."
+            ) from None
+        raise ValueError(
+            f"Zameen: no rendered listings (initial HTTP {status})"
+        ) from None
+    if tab.url.split("?")[0] != target or challenged(tab):
         raise ValueError("Expected listing page was not served")
     return tab.content()
 
@@ -164,7 +230,8 @@ def rendered_listing(tab, target, response):
 class ListingBrowser:
     """Render normal public pages. Never interact with a challenge or retry a denial."""
 
-    def __init__(self):
+    def __init__(self, interactive=False):
+        self.interactive = interactive
         self.robots = RobotFileParser()
         policy = httpx.get(
             BASE + "/robots.txt", headers={"User-Agent": AGENT}, timeout=30
@@ -176,6 +243,8 @@ class ListingBrowser:
         self.browser = self.runtime.chromium.launch(
             executable_path=shutil.which("google-chrome") or shutil.which("chromium"),
             chromium_sandbox=True,
+            env={k: v for k, v in os.environ.items() if k != "DATABASE_URL"},
+            headless=not interactive,
         )
         self.tab = self.browser.new_page()
 
@@ -185,7 +254,7 @@ class ListingBrowser:
             raise ValueError("Path disallowed by robots.txt")
         time.sleep(max(4, self.robots.crawl_delay(AGENT) or 0))
         response = self.tab.goto(target, wait_until="domcontentloaded", timeout=45000)
-        return rendered_listing(self.tab, target, response)
+        return rendered_listing(self.tab, target, response, self.interactive)
 
     def close(self):
         self.browser.close()
@@ -214,7 +283,7 @@ def finish(db, r):
     )
 
 
-def scan(db, get=None):
+def scan(db, get=None, interactive=False):
     job = db.execute(
         """select id,checkpoint,pages,expected,width from runs where status in ('failed','running') and checkpoint>0
       and started>now()-interval '10 hours' order by id desc limit 1"""
@@ -228,7 +297,7 @@ def scan(db, get=None):
     browser = None
     try:
         if get is None:
-            browser = ListingBrowser()
+            browser = ListingBrowser(interactive)
             get = browser
         page = last + 1
         while not pages or page <= pages:
@@ -269,7 +338,15 @@ def scan(db, get=None):
             print(f"Page {page}/{pages}: {added} unique", flush=True)
             page += 1
     except Exception as exc:
-        msg = str(exc)[:200] if type(exc) == ValueError else type(exc).__name__
+        msg = str(exc)[:200] if isinstance(exc, ValueError) else type(exc).__name__
+        if isinstance(exc, VerificationRequired) and os.getenv("GITHUB_ACTIONS"):
+            print(
+                "::warning title=Human verification needed::Open StartMarket.cmd on your PC to resume this scan."
+            )
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                summary.write(
+                    "### Zameen requires verification\nOpen StartMarket.cmd on the configured PC. The last complete report is preserved.\n"
+                )
         db.execute("update runs set status='failed',error=%s where id=%s", (msg, r))
         print("Scan stopped:", msg, flush=True)
         raise RuntimeError(msg) from None
@@ -319,7 +396,7 @@ def publish(data):
     )
 
 
-if __name__ == "__main__":
+def main(interactive=False):
     load_dotenv()
     with psycopg.connect(
         os.environ["DATABASE_URL"], autocommit=True, prepare_threshold=None
@@ -328,8 +405,30 @@ if __name__ == "__main__":
             db.execute(Path("market.sql").read_text())
         db.execute("set search_path = market,pg_catalog")
         if not db.execute("select pg_try_advisory_lock(784213)").fetchone()[0]:
+            if "scheduled" in sys.argv:
+                print("Cloud collector active. No duplicate scan needed.")
+                return
             raise SystemExit("Already running")
         try:
-            scan(db)
+            if (not interactive or "scheduled" in sys.argv) and db.execute(
+                "select exists(select 1 from runs where status='complete' and finished>now()-interval '11 hours')"
+            ).fetchone()[0]:
+                print(
+                    "Recent complete scan found. Publishing without duplicate collection."
+                )
+            else:
+                scan(db, interactive=interactive)
         finally:
             publish(report(db))
+
+
+if __name__ == "__main__":
+    if os.getenv("GITHUB_ACTIONS"):
+        import subprocess
+
+        subprocess.run(
+            [sys.executable, "check_browser.py"],
+            check=True,
+            env={k: v for k, v in os.environ.items() if k != "DATABASE_URL"},
+        )
+    main("--interactive" in sys.argv)

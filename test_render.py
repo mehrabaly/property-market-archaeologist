@@ -8,6 +8,7 @@ class RenderTest(TestCase):
     def setUp(self):
         self.tab = Mock(url=url(1))
         self.tab.title.return_value = "Houses in Lahore"
+        self.tab.locator.return_value.count.return_value = 0
         self.tab.content.return_value = "rendered"
         self.wait = self.tab.locator.return_value.first.wait_for
 
