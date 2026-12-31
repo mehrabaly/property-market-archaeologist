@@ -266,7 +266,9 @@ if __name__ == "__main__":
     with psycopg.connect(
         os.environ["DATABASE_URL"], autocommit=True, prepare_threshold=None
     ) as db:
-        db.execute(Path("market.sql").read_text())
+        if db.execute("select to_regclass('market.runs')").fetchone()[0] is None:
+            db.execute(Path("market.sql").read_text())
+        db.execute("set search_path = market,pg_catalog")
         if not db.execute("select pg_try_advisory_lock(784213)").fetchone()[0]:
             raise SystemExit("Already running")
         try:
