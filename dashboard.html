@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Strata · Lahore house market</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f5ef;
+      color: #183d35;
+      font: 15px/1.5 system-ui;
+    }
+    main,
+    header > div {
+      width: min(1240px, 93%);
+      margin: auto;
+    }
+    header {
+      background: #113e35;
+      color: white;
+      padding: 17px 0;
+    }
+    header > div,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    strong {
+      font-size: 23px;
+      letter-spacing: -1px;
+    }
+    header b {
+      color: #ceef83;
+    }
+    h1 {
+      font: normal clamp(36px, 5vw, 66px) Georgia;
+      margin: 0;
+      letter-spacing: -2px;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 0 0 8px;
+    }
+    small,
+    label {
+      font-size: 12px;
+      color: #557068;
+    }
+    label {
+      flex: 1;
+    }
+    input,
+    select,
+    button {
+      padding: 11px;
+      border: 1px solid #ced9cd;
+      border-radius: 7px;
+      background: white;
+      color: inherit;
+      font: inherit;
+    }
+    input,
+    select {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      min-width: 105px;
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    .primary {
+      background: #174d40;
+      color: white;
+    }
+    .primary:hover {
+      background: #316555;
+    }
+    .box,
+    article,
+    dialog {
+      background: white;
+      border: 1px solid #dce3da;
+      border-radius: 14px;
+      padding: 21px;
+      color: inherit;
+    }
+    .box {
+      margin: 15px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    article:first-child {
+      background: #d6ef9d;
+    }
+    article strong {
+      display: block;
+      font-size: clamp(21px, 2.1vw, 32px);
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr;
+      gap: 14px;
+    }
+    .split > * {
+      min-width: 0;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 435px;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 12px 10px;
+      border-bottom: 1px solid #e5ebe3;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f3f6f0;
+      font-size: 12px;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    td button {
+      padding: 0;
+      border: 0;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    a {
+      color: #11685b;
+    }
+    dialog {
+      width: min(650px, 94%);
+    }
+    dialog::backdrop {
+      background: #102d28aa;
+    }
+    svg {
+      width: 100%;
+      display: block;
+    }
+    .bar {
+      background: #e8eee4;
+      height: 8px;
+      margin: 4px 0 10px;
+      border-radius: 6px;
+    }
+    .bar i {
+      display: block;
+      background: #32836a;
+      height: 100%;
+      border-radius: 6px;
+    }
+    #status {
+      background: #fff1cf;
+      padding: 11px 16px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    footer {
+      padding: 18px 0 60px;
+    }
+    #intro {
+      padding: 30px 0 4px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    @media (max-width: 760px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .split {
+        display: block;
+      }
+      .box,
+      article {
+        padding: 13px;
+      }
+      label {
+        min-width: 42%;
+      }
+      header span {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <strong><b>≋</b> Strata</strong
+      ><span>Property Market Archaeologist &nbsp; / &nbsp; Lahore</span>
+    </div>
+  </header>
+  <main>
+    <div class="row" id="intro">
+      <div>
+        <small>PAKISTAN &nbsp; / &nbsp; HOUSES FOR SALE</small>
+        <h1>Lahore market overview</h1>
+      </div>
+      <button class="primary" id="csv">Export listings ↓</button>
+    </div>
+    <div id="status"></div>
+    <form class="box row" id="filters">
+      <label
+        >Locality<select id="area">
+          <option value="">All Lahore</option>
+        </select></label
+      >
+      <label
+        >Bedrooms<select id="beds">
+          <option value="">Any</option>
+          <option>1</option>
+          <option>2</option>
+          <option>3</option>
+          <option>4</option>
+          <option>5</option>
+          <option>6+</option>
+        </select></label
+      >
+      <label
+        >Plot size<select id="land">
+          <option value="">Any size</option>
+          <option value="0">Under 5 marla</option>
+          <option value="5">5 to &lt;10 marla</option>
+          <option value="10">10 to &lt;20 marla</option>
+          <option value="20">1 kanal or more</option>
+        </select></label
+      >
+      <label
+        >Min PKR crore<input
+          id="low"
+          type="number"
+          min="0"
+          step=".1"
+          placeholder="0" /></label
+      ><label
+        >Max PKR crore<input
+          id="high"
+          type="number"
+          min="0"
+          step=".1"
+          placeholder="No limit" /></label
+      ><button type="reset">Reset</button>
+    </form>
+    <div id="metrics" class="grid"></div>
+    <div class="split">
+      <section class="box">
+        <div class="row">
+          <h2>Asking price trend</h2>
+          <select style="width: auto" id="metric">
+            <option>Mean price</option>
+            <option>Median price</option>
+            <option>Mean PKR / ft²</option>
+            <option>Listing count</option>
+          </select>
+        </div>
+        <div id="trend"></div>
+        <small
+          >Last 90 days · Each point represents a completed scan. Prices can
+          change when the mix of houses changes.</small
+        >
+      </section>
+      <section class="box">
+        <h2>Property mix</h2>
+        <div id="mix"></div>
+      </section>
+    </div>
+    <section class="box">
+      <div class="row">
+        <h2>Compare localities</h2>
+        <button id="exportAreas">Export areas ↓</button>
+      </div>
+      <p>
+        <small
+          >Select a locality to see its trend. Means exclude missing
+          prices.</small
+        >
+      </p>
+      <div class="scroll" id="areas"></div>
+    </section>
+    <section class="box">
+      <div class="row">
+        <h2>Listing history</h2>
+        <label style="max-width: 300px"
+          >Find by title, area or ID<input
+            id="search"
+            placeholder="Search listings" /></label
+        ><label style="max-width: 220px"
+          >Show<select id="signal">
+            <option>All current listings</option>
+            <option>Repeated cuts</option>
+            <option>Recent increases</option>
+            <option>Large increases (20%+)</option>
+            <option>Above peer median (25%+)</option>
+            <option>First observed this scan</option>
+            <option>Previously seen only</option>
+          </select></label
+        >
+      </div>
+      <p id="count"></p>
+      <div id="list" class="scroll"></div>
+      <div class="row">
+        <button id="prev">Previous</button><button id="next">Next</button>
+      </div>
+    </section>
+    <details class="box">
+      <summary>Collection log &amp; methodology</summary>
+      <div class="scroll" id="logs"></div>
+      <p id="method"></p>
+      Prices are seller requests. Large changes are signals for review. Peer
+      groups use the same locality, bedroom count and size band, with at least
+      five other priced homes. Observed days span the first and last sightings
+      in this window. Missing listings may have moved, expired or been removed.
+      A listing ID identifies an ad, not necessarily a unique house.
+    </details>
+    <footer>
+      <small
+        >Zameen.com · Lahore house listings · PKR · All times in Pakistan
+        Standard Time</small
+      >
+    </footer>
+  </main>
+  <dialog id="detail"></dialog>
+  <script>
+    const data = /*DATA*/ null;
+    const $ = (id) => document.getElementById(id),
+      esc = (x) =>
+        String(x ?? "—").replace(
+          /[&<>"']/g,
+          (c) => "&#" + c.charCodeAt(0) + ";",
+        ),
+      fmt = (x) =>
+        Number.isFinite(x) ? Math.round(x).toLocaleString("en-US") : "—",
+      money = (x) =>
+        x
+          ? x >= 1e7
+            ? (x / 1e7).toFixed(2) + " Cr"
+            : (x / 1e5).toFixed(2) + " L"
+          : "—",
+      date = (t) =>
+        new Date(t * 1000).toLocaleString("en-GB", {
+          timeZone: "Asia/Karachi",
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : null),
+      med = (a) =>
+        a.length
+          ? avg(
+              a
+                .slice()
+                .sort((a, b) => a - b)
+                .slice(
+                  Math.floor((a.length - 1) / 2),
+                  Math.floor(a.length / 2) + 1,
+                ),
+            )
+          : null;
+    const table = (head, rows) =>
+      "<table><thead><tr>" +
+      head.map((x) => "<th>" + x + "</th>").join("") +
+      "</tr></thead><tbody>" +
+      rows
+        .map(
+          (r) => "<tr>" + r.map((c) => "<td>" + c + "</td>").join("") + "</tr>",
+        )
+        .join("") +
+      "</tbody></table>" +
+      (rows.length ? "" : "<p>No matching observations.</p>");
+    const band = (x) =>
+      !x
+        ? -1
+        : x / data.marla < 5
+          ? 0
+          : x / data.marla < 10
+            ? 5
+            : x / data.marla < 20
+              ? 10
+              : 20;
+    function chart(values, format) {
+      let a = values.filter((v) => v[1] != null);
+      if (a.length < 2)
+        return (
+          "<p>" +
+          (a.length
+            ? "One observation · " + format(a[0][1])
+            : "No completed observations") +
+          "</p><p>A trend needs at least two measurements.</p>"
+        );
+      let nums = a.map((v) => v[1]),
+        min = Math.min(...nums),
+        max = Math.max(...nums),
+        pts = a.map(([t, v], i) => [
+          85 + (500 * (t - a[0][0])) / (a.at(-1)[0] - a[0][0] || 1),
+          max === min ? 95 : 165 - (140 * (v - min)) / (max - min),
+        ]);
+      return (
+        '<svg viewBox="0 0 600 205" role="img" aria-label="Time series"><g font-size="12" fill="#52736a">' +
+        [25, 95, 165]
+          .map(
+            (y, i) =>
+              '<path stroke="#e0e9dd" d="M85 ' +
+              y +
+              ' H590"/><text x="0" y="' +
+              y +
+              '">' +
+              format(max - ((max - min) * i) / 2) +
+              "</text>",
+          )
+          .join("") +
+        '<text x="85" y="195">' +
+        date(a[0][0]) +
+        '</text><text x="590" text-anchor="end" y="195">' +
+        date(a.at(-1)[0]) +
+        '</text></g><polyline fill="none" stroke="#208062" stroke-width="3" points="' +
+        pts.join(" ") +
+        '"/>' +
+        pts
+          .map(
+            ([x, y], i) =>
+              '<circle cx="' +
+              x +
+              '" cy="' +
+              y +
+              '" r="3" fill="#185c48"><title>' +
+              date(a[i][0]) +
+              " · " +
+              format(a[i][1]) +
+              "</title></circle>",
+          )
+          .join("") +
+        "</svg>"
+      );
+    }
+    function download(name, rows) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(
+        new Blob(
+          [
+            rows
+              .map((r) =>
+                r
+                  .map(
+                    (v) =>
+                      '"' +
+                      String(v ?? "")
+                        .replace(/^([\s]*[=+@-])/, "'$1")
+                        .replaceAll('"', '""') +
+                      '"',
+                  )
+                  .join(","),
+              )
+              .join("\r\n"),
+          ],
+          { type: "text/csv" },
+        ),
+      );
+      link.download = name + ".csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+    function init() {
+      if (!data.demo)
+        document
+          .querySelector("footer")
+          .insertAdjacentHTML(
+            "afterbegin",
+            '<p><a href="example.html">Explore a simulated market</a></p>',
+          );
+      else
+        document.querySelector("h1").textContent = "Sample market · simulated";
+      const { items, runs } = data,
+        last = runs.find((r) => r.status === "complete"),
+        current = last?.id;
+      $("status").textContent =
+        (data.demo ? "Illustrative data only · " : "") +
+        (last
+          ? "Last complete scan " +
+            date(Date.parse(last.finished) / 1000) +
+            " · " +
+            fmt(last.stats.observed) +
+            " unique listings"
+          : "Waiting for the first complete scan. See the simulated example below.") +
+        (runs[0]?.status === "failed"
+          ? " · Last attempt failed. " + runs[0].error
+          : "");
+      $("method").textContent =
+        "Areas use the exact listing locality. 1 marla = " +
+        data.marla +
+        " ft² (assumed), 1 kanal = 20 marla. Price per ft² uses plot size. L = lakh, Cr = crore.";
+      $("logs").innerHTML = table(
+        [
+          "Started",
+          "Status",
+          "Pages",
+          "New",
+          "Up",
+          "Down",
+          "Details",
+          "Duplicates",
+          "Error",
+        ],
+        runs.map((r) => [
+          date(Date.parse(r.started) / 1000),
+          esc(r.status),
+          r.checkpoint + "/" + (r.pages ?? "—"),
+          r.stats?.new,
+          r.stats?.up,
+          r.stats?.down,
+          r.stats?.details,
+          r.duplicates,
+          esc(r.error),
+        ]),
+      );
+      const groups = (a, key) => {
+        let m = new Map();
+        for (let x of a) {
+          let k = key(x);
+          if (!m.has(k)) m.set(k, []);
+          m.get(k).push(x);
+        }
+        return m;
+      };
+      for (let name of [
+        ...new Set(items.flatMap((x) => x.h.map((h) => h[2]))),
+      ].sort())
+        $("area").add(new Option(name, name));
+      const active = items.filter((x) => x.h.at(-1)[6] === current),
+        peer = (x) => JSON.stringify([x.area, x.beds, band(x.sqft)]),
+        peers = groups(
+          active.filter((x) => x.price && x.sqft && x.beds),
+          peer,
+        );
+      for (let x of items) {
+        let h = x.h,
+          p = h.at(-2)?.[1];
+        x.diff = p && x.price ? (x.price / p - 1) * 100 : null;
+        x.cuts = h.filter((v, i) => v[1] && v[1] < h[i - 1]?.[1]).length;
+        x.days = Math.floor((h.at(-1)[0] - h[0][0]) / 86400);
+        let comparable = peers.get(peer(x)) || [];
+        x.rich =
+          comparable.length >= 6 &&
+          x.price / x.sqft >
+            1.25 *
+              med(
+                comparable.filter((y) => y !== x).map((y) => y.price / y.sqft),
+              );
+      }
+      let offset = 0,
+        filtered = [],
+        areas = [];
+      function match([t, p, a, s, b]) {
+        let bed = $("beds").value,
+          l = $("land").value;
+        return (
+          (!$("area").value || a === $("area").value) &&
+          (!bed || (bed === "6+" ? b >= 6 : b == bed)) &&
+          (!l || band(s) == l) &&
+          (!$("low").value || p >= +$("low").value * 1e7) &&
+          (!$("high").value || (p && p <= +$("high").value * 1e7))
+        );
+      }
+      function draw() {
+        let a = active.filter((x) => match(x.h.at(-1))),
+          prices = a.map((x) => x.price).filter(Boolean),
+          rates = a
+            .filter((x) => x.price && x.sqft)
+            .map((x) => x.price / x.sqft);
+        $("metrics").innerHTML = [
+          ["Listings", fmt(a.length)],
+          ["Mean asking price", money(avg(prices))],
+          ["Median price", money(med(prices))],
+          ["Mean PKR / ft²", fmt(avg(rates))],
+        ]
+          .map(
+            ([k, v]) =>
+              "<article><small>" +
+              k +
+              "</small><strong>" +
+              v +
+              "</strong></article>",
+          )
+          .join("");
+        let ix = $("metric").selectedIndex;
+        $("trend").innerHTML = chart(
+          [
+            ...groups(
+              items.flatMap((x) => x.h.filter(match)),
+              (h) => h[6],
+            ),
+          ]
+            .sort((a, b) => a[0] - b[0])
+            .map(([id, g]) => {
+              let p = g.map((h) => h[1]).filter(Boolean);
+              return [
+                g[0][0],
+                [
+                  avg(p),
+                  med(p),
+                  avg(g.filter((h) => h[1] && h[3]).map((h) => h[1] / h[3])),
+                  g.length,
+                ][ix],
+              ];
+            }),
+          ix < 2 ? money : fmt,
+        );
+        $("mix").innerHTML =
+          [
+            ["Under 5 marla", 0],
+            ["5–<10 marla", 5],
+            ["10–<20 marla", 10],
+            ["1 kanal or more", 20],
+            ["Size unknown", -1],
+          ]
+            .map(([label, k]) => {
+              let n = a.filter((x) => band(x.sqft) === k).length;
+              return (
+                '<div class="row">' +
+                label +
+                "<b>" +
+                fmt(n) +
+                '</b></div><div class="bar"><i style="width:' +
+                (100 * n) / (a.length || 1) +
+                '%"></i></div>'
+              );
+            })
+            .join("") +
+          "<small>" +
+          fmt(a.filter((x) => x.beds >= 4).length) +
+          " with 4+ bedrooms · " +
+          fmt(a.filter((x) => x.baths >= 3).length) +
+          " with 3+ baths</small>";
+        areas = [...groups(a, (x) => x.area)]
+          .map(([name, g]) => {
+            let p = g.map((x) => x.price).filter(Boolean);
+            return [
+              name,
+              g.length,
+              p.length,
+              avg(p),
+              med(p),
+              avg(
+                g.filter((x) => x.price && x.sqft).map((x) => x.price / x.sqft),
+              ),
+              g.filter((x) => x.diff < 0).length,
+              med(g.map((x) => x.days)),
+            ];
+          })
+          .sort((a, b) => b[1] - a[1]);
+        $("areas").innerHTML = table(
+          [
+            "Locality",
+            "Listings",
+            "Priced",
+            "Mean",
+            "Median",
+            "PKR / ft²",
+            "Cuts since prior sighting",
+            "Median days",
+          ],
+          areas.map(([name, n, p, m, d, f, c, t], i) => [
+            '<button data-area="' + i + '">' + esc(name) + "</button>",
+            n,
+            p,
+            money(m),
+            money(d),
+            fmt(f),
+            c,
+            fmt(t),
+          ]),
+        );
+        offset = 0;
+        list();
+      }
+      function list() {
+        let ix = $("signal").selectedIndex,
+          q = $("search").value.toLowerCase();
+        filtered = items.filter(
+          (x) =>
+            (ix === 6) !== (x.h.at(-1)[6] === current) &&
+            match(x.h.at(-1)) &&
+            [
+              true,
+              x.cuts >= 2,
+              x.diff > 0,
+              x.diff >= 19.999999,
+              x.rich,
+              x.h.length === 1,
+              true,
+            ][ix] &&
+            [x.title, x.area, x.id].join(" ").toLowerCase().includes(q),
+        );
+        $("count").textContent =
+          fmt(filtered.length) +
+          " results · Page " +
+          (offset / 30 + 1) +
+          " of " +
+          Math.max(1, Math.ceil(filtered.length / 30));
+        $("list").innerHTML = table(
+          [
+            "Listing",
+            "Plot",
+            "Beds / baths",
+            "Price",
+            "Last Δ",
+            "Cuts",
+            "Days",
+            "Peer flag",
+          ],
+          filtered
+            .slice(offset, offset + 30)
+            .map((x) => [
+              '<button data-id="' +
+                x.id +
+                '">' +
+                esc(x.area) +
+                " · " +
+                x.id +
+                "</button>",
+              esc(x.land),
+              [x.beds ?? "–", x.baths ?? "–"].join(" / "),
+              money(x.price),
+              x.diff == null ? "—" : x.diff.toFixed(1) + "%",
+              x.cuts,
+              x.days,
+              x.rich ? "Above median" : "—",
+            ]),
+        );
+        $("prev").disabled = !offset;
+        $("next").disabled = offset + 30 >= filtered.length;
+      }
+      $("areas").onclick = (e) => {
+        let i = e.target.dataset.area;
+        if (i != null) {
+          $("area").value = areas[i][0];
+          draw();
+          window.scrollTo(0, 0);
+        }
+      };
+      $("list").onclick = (e) => {
+        let x = items.find((x) => x.id == e.target.dataset.id);
+        if (!x) return;
+        $("detail").innerHTML =
+          '<form method="dialog"><button style="float:right">Close</button></form><h2>' +
+          esc(x.title) +
+          "</h2>" +
+          esc(x.area) +
+          chart(x.h, money) +
+          '<div class="scroll">' +
+          table(
+            ["Observed", "Price", "Area", "ft²", "Beds", "Baths"],
+            x.h
+              .slice()
+              .reverse()
+              .map((h) => [
+                date(h[0]),
+                money(h[1]),
+                esc(h[2]),
+                fmt(h[3]),
+                h[4],
+                h[5],
+              ]),
+          ) +
+          "</div>" +
+          (data.demo
+            ? ""
+            : '<a href="' +
+              esc(x.url) +
+              '" target="_blank" rel="noopener">View on Zameen ↗</a>');
+        $("detail").showModal();
+      };
+      $("filters").oninput = $("metric").onchange = draw;
+      $("filters").onsubmit = (e) => e.preventDefault();
+      $("filters").onreset = () =>
+        setTimeout(() => {
+          $("search").value = "";
+          $("signal").selectedIndex = 0;
+          draw();
+        });
+      $("signal").onchange = $("search").oninput = () => {
+        offset = 0;
+        list();
+      };
+      $("next").onclick = () => {
+        offset += 30;
+        list();
+      };
+      $("prev").onclick = () => {
+        offset -= 30;
+        list();
+      };
+      $("csv").onclick = () =>
+        download("houses", [
+          [
+            "ID",
+            "Locality",
+            "PKR",
+            "Plot sqft",
+            "Beds",
+            "Baths",
+            "Cuts",
+            "Days",
+            "URL",
+          ],
+          ...filtered.map((x) => [
+            x.id,
+            x.area,
+            x.price,
+            x.sqft,
+            x.beds,
+            x.baths,
+            x.cuts,
+            x.days,
+            x.url,
+          ]),
+        ]);
+      $("exportAreas").onclick = () =>
+        download("areas", [
+          [
+            "Locality",
+            "Count",
+            "Priced",
+            "Mean PKR",
+            "Median PKR",
+            "Mean PKR per sqft",
+            "Cuts",
+            "Median days",
+          ],
+          ...areas,
+        ]);
+      draw();
+    }
+    if (data) init();
+    else $("status").textContent = "No published observations yet.";
+  </script>
+</html>
