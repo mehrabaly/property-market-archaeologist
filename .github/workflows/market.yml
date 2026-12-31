@@ -1,0 +1,51 @@
+name: Lahore market
+on:
+  schedule:
+    - cron: '17 1,13 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/market.yml', 'dashboard.html', 'tracker.py', 'market.sql', 'preview.py']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: lahore-market
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python preview.py
+      - id: collect
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::No database configured. Collection skipped."
+            exit 0
+          fi
+          rm site/index.html
+          python tracker.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+        if: hashFiles('site/index.html') != ''
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        if: hashFiles('site/index.html') != ''
+      - if: steps.collect.outcome == 'failure'
+        run: exit 1
